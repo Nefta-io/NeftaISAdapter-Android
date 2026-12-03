@@ -86,6 +86,13 @@
                         android:text="Optimized" />
 
                     <Button
+                        android:id="@+id/indifferent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="20dp"
+                        android:text="Nefta decides" />
+
+                    <Button
                         android:id="@+id/simulator"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -110,6 +117,7 @@
                         <Switch
                             android:id="@+id/interstitialSim_load"
                             android:layout_span="2"
+                            android:enabled="false"
                             android:text="Load Interstitial" />
 
                         <Button
@@ -251,6 +259,7 @@
                         <Switch
                             android:id="@+id/rewardedSim_load"
                             android:layout_span="2"
+                            android:enabled="false"
                             android:text="Load Rewarded" />
 
                         <Button
@@ -391,6 +400,7 @@
                             android:id="@+id/interstitial_load"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:enabled="false"
                             android:text="Load Interstitial" />
 
                         <Button
@@ -434,6 +444,7 @@
                             android:id="@+id/rewarded_load"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:enabled="false"
                             android:text="Load Rewarded" />
 
                         <Button

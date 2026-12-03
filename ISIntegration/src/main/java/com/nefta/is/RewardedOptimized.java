@@ -69,7 +69,7 @@ public class RewardedOptimized implements Rewarded {
             _handler.postDelayed(() -> {
                 _state = State.Idle;
                 RetryLoadTracks();
-            }, (int)(NeftaCustomAdapter.GetRetryDelayInSeconds(_insight) * 1000));
+            }, (int)(NeftaCustomAdapter.GetRetryDelayInSeconds(_insight, _adUnitId) * 1000));
         }
 
         @Override
@@ -117,6 +117,7 @@ public class RewardedOptimized implements Rewarded {
 
     private Track _trackA;
     private Track _trackB;
+    private boolean _isFirstRequest = true;
     private boolean _isFirstResponseReceived = false;
     private LevelPlayReward _reward;
 
@@ -132,8 +133,24 @@ public class RewardedOptimized implements Rewarded {
     }
 
     public void Load() {
+        if (!_ui.IsAutoLoad) {
+            return;
+        }
+
         LoadTrack(_trackA, _trackB._state);
         LoadTrack(_trackB, _trackA._state);
+
+        int stopWaitingForFirstResponseAfter = NeftaPlugin._instance._state._firstResponseTimeoutRewardedInMs;
+        if (_isFirstRequest && stopWaitingForFirstResponseAfter > 0) {
+            _isFirstRequest = false;
+
+            _handler.postDelayed(() -> {
+                if (!_isFirstResponseReceived) {
+                    _isFirstResponseReceived = true;
+                    Load();
+                }
+            }, stopWaitingForFirstResponseAfter);
+        }
     }
 
     private void LoadTrack(Track track, State otherState) {

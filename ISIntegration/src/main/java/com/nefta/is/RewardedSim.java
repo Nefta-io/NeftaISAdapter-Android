@@ -103,7 +103,7 @@ public class RewardedSim extends TableLayout {
             _handler.postDelayed(() -> {
                 _state = State.Idle;
                 RetryLoadTracks();
-            }, (int)(NeftaCustomAdapter.GetRetryDelayInSeconds(_insight) * 1000));
+            }, (int)(NeftaCustomAdapter.GetRetryDelayInSeconds(_insight, _adUnitId) * 1000));
         }
 
         @Override
@@ -150,6 +150,7 @@ public class RewardedSim extends TableLayout {
 
     private Track _trackA;
     private Track _trackB;
+    private boolean _isFirstRequest = true;
     private boolean _isFirstResponseReceived = false;
     private LevelPlayReward _reward;
 
@@ -172,9 +173,25 @@ public class RewardedSim extends TableLayout {
 
     private Handler _handler;
 
+    public void OnAdLogicReady() {
+        _loadSwitch.setEnabled(true);
+    }
+
     private void LoadTracks() {
         LoadTrack(_trackA, _trackB._state);
         LoadTrack(_trackB, _trackA._state);
+
+        int stopWaitingForFirstResponseAfter = NeftaPlugin._instance._state._firstResponseTimeoutRewardedInMs;
+        if (_isFirstRequest && stopWaitingForFirstResponseAfter > 0) {
+            _isFirstRequest = false;
+
+            _handler.postDelayed(() -> {
+                if (!_isFirstResponseReceived) {
+                    _isFirstResponseReceived = true;
+                    LoadTracks();
+                }
+            }, stopWaitingForFirstResponseAfter);
+        }
     }
 
     private void LoadTrack(Track track, State otherState) {
@@ -196,9 +213,13 @@ public class RewardedSim extends TableLayout {
             Log("LoadWithInsights: " + insights);
             if (insights._rewarded != null) {
                 track._insight = insights._rewarded;
-                LevelPlayRewardedAd.Config config = new LevelPlayRewardedAd.Config.Builder()
-                        .setBidFloor(track._insight._floorPrice).build();
-                track._rewarded = new SLevelPlayRewardedAd(track._adUnitId, config);
+                if (track._insight._floorPrice >= 0) {
+                    LevelPlayRewardedAd.Config config = new LevelPlayRewardedAd.Config.Builder()
+                            .setBidFloor(track._insight._floorPrice).build();
+                    track._rewarded = new SLevelPlayRewardedAd(track._adUnitId, config);
+                } else {
+                    track._rewarded = new SLevelPlayRewardedAd(track._adUnitId);
+                }
                 track._rewarded.setListener(track);
 
                 NeftaCustomAdapter.OnExternalMediationRequest(track._rewarded._i, track._insight);

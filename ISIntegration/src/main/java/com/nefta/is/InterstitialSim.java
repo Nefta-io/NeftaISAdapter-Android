@@ -87,7 +87,7 @@ public class InterstitialSim extends TableLayout {
             _handler.postDelayed(() -> {
                 _state = State.Idle;
                 RetryLoadTracks();
-            }, (int)(NeftaCustomAdapter.GetRetryDelayInSeconds(_insight) * 1000));
+            }, (int)(NeftaCustomAdapter.GetRetryDelayInSeconds(_insight, _adUnitId) * 1000));
         }
 
         @Override
@@ -126,6 +126,7 @@ public class InterstitialSim extends TableLayout {
 
     private Track _trackA;
     private Track _trackB;
+    private boolean _isFirstRequest = true;
     private boolean _isFirstResponseReceived = false;
 
     private Activity _activity;
@@ -147,9 +148,25 @@ public class InterstitialSim extends TableLayout {
 
     private Handler _handler;
 
+    public void OnAdLogicReady() {
+        _loadSwitch.setEnabled(true);
+    }
+
     private void LoadTracks() {
         LoadTrack(_trackA, _trackB._state);
         LoadTrack(_trackB, _trackA._state);
+
+        int stopWaitingForFirstResponseAfter = NeftaPlugin._instance._state._firstResponseTimeoutInterstitialInMs;
+        if (_isFirstRequest && stopWaitingForFirstResponseAfter > 0) {
+            _isFirstRequest = false;
+
+            _handler.postDelayed(() -> {
+                if (!_isFirstResponseReceived) {
+                    _isFirstResponseReceived = true;
+                    LoadTracks();
+                }
+            }, stopWaitingForFirstResponseAfter);
+        }
     }
 
     private void LoadTrack(Track track, State otherState) {
@@ -171,9 +188,13 @@ public class InterstitialSim extends TableLayout {
             Log("LoadWithInsights: " + insights);
             if (insights._interstitial != null) {
                 request._insight = insights._interstitial;
-                LevelPlayInterstitialAd.Config config = new LevelPlayInterstitialAd.Config.Builder()
-                        .setBidFloor(request._insight._floorPrice).build();
-                request._interstitial = new SLevelPlayInterstitialAd(request._adUnitId, config);
+                if (request._insight._floorPrice >= 0) {
+                    LevelPlayInterstitialAd.Config config = new LevelPlayInterstitialAd.Config.Builder()
+                            .setBidFloor(request._insight._floorPrice).build();
+                    request._interstitial = new SLevelPlayInterstitialAd(request._adUnitId, config);
+                } else {
+                    request._interstitial = new SLevelPlayInterstitialAd(request._adUnitId);
+                }
                 request._interstitial.setListener(request);
 
                 NeftaCustomAdapter.OnExternalMediationRequest(request._interstitial._i, request._insight);

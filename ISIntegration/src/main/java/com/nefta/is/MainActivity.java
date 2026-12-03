@@ -23,6 +23,25 @@ import com.unity3d.mediation.impression.LevelPlayImpressionDataListener;
 public class MainActivity extends AppCompatActivity implements LevelPlayImpressionDataListener {
     private final String TAG = "NeftaPluginIS";
 
+    private enum TestGroup {
+        Control,
+        Optimized,
+        NeftaDecides,
+        Simulator
+    }
+
+    private InterstitialUi _interstitialUi;
+    private RewardedUi _rewardedUi;
+    private InterstitialSim _interstitialSim;
+    private RewardedSim _rewardedSim;
+
+    private boolean _isLevelPlayReady;
+    private boolean _isNeftaReady;
+    private InitConfiguration _neftaConfig;
+    private boolean _groupChosen;
+    private boolean _adLogicStarted;
+    private TestGroup _testGroup;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate( savedInstanceState );
@@ -33,7 +52,14 @@ public class MainActivity extends AppCompatActivity implements LevelPlayImpressi
 
         NeftaPlugin.EnableLogging(true);
         NeftaCustomAdapter.InitWithAppId(MainActivity.this, "5657497763315712", true, (InitConfiguration config) -> {
-            Log.i("NeftaPluginIS", "Nefta initialized nuid: " + config._nuid);
+            Log.i(TAG, "Nefta initialized nuid: " + config._nuid);
+            _neftaConfig = config;
+            _isNeftaReady = true;
+
+            if (_groupChosen && _testGroup == TestGroup.NeftaDecides) {
+                StartAdLogic(config._isSessionOptimized);
+            }
+            OnAdLogicReady();
         });
 
         LevelPlay.setMetaData("is_test_suite", "enable");
@@ -49,17 +75,12 @@ public class MainActivity extends AppCompatActivity implements LevelPlayImpressi
             @Override
             public void onInitSuccess(LevelPlayConfiguration configuration) {
                 Log.i(TAG, "OnInitSuccess "+ configuration);
+                _isLevelPlayReady = true;
+                OnAdLogicReady();
             }
         };
         LevelPlay.addImpressionDataListener(this);
         LevelPlay.init(this, initRequest, initListener);
-
-        findViewById(R.id.testSuite).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                LevelPlay.launchTestSuite(MainActivity.this);
-            }
-        });
     }
 
     @Override
@@ -67,36 +88,98 @@ public class MainActivity extends AppCompatActivity implements LevelPlayImpressi
         Log.i(TAG, "onImpressionSuccess");
     }
 
+    private void OnAdLogicReady() {
+        if (_isLevelPlayReady & _isNeftaReady) {
+            _interstitialUi.OnAdLogicReady();
+            _rewardedUi.OnAdLogicReady();
+
+            _interstitialSim.OnAdLogicReady();
+            _rewardedSim.OnAdLogicReady();
+        }
+    }
+
     private void InitUI() {
         TextView title = findViewById(R.id.title);
         title.setText("LevelPlay Integration "+ LevelPlay.getSdkVersion());
 
+        findViewById(R.id.testSuite).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                LevelPlay.launchTestSuite(MainActivity.this);
+            }
+        });
+
         findViewById(R.id.control).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                findViewById(R.id.groupView).setVisibility(View.GONE);
-
-                ((InterstitialUi)findViewById(R.id.interstitial)).Init(new InterstitialDefault());
-                ((RewardedUi)findViewById(R.id.rewarded)).Init(new RewardedDefault());
+                ChooseGroup(TestGroup.Control);
             }
         });
         findViewById(R.id.optimized).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                findViewById(R.id.groupView).setVisibility(View.GONE);
-
-                ((InterstitialUi)findViewById(R.id.interstitial)).Init(new InterstitialOptimized());
-                ((RewardedUi)findViewById(R.id.rewarded)).Init(new RewardedOptimized());
+                ChooseGroup(TestGroup.Optimized);
+            }
+        });
+        findViewById(R.id.indifferent).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ChooseGroup(TestGroup.NeftaDecides);
             }
         });
         findViewById(R.id.simulator).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                findViewById(R.id.groupView).setVisibility(View.GONE);
-
-                findViewById(R.id.interstitialSim).setVisibility(View.VISIBLE);
-                findViewById(R.id.rewardedSim).setVisibility(View.VISIBLE);
+                ChooseGroup(TestGroup.Simulator);
             }
         });
+
+        _interstitialUi = findViewById(R.id.interstitial);
+        _rewardedUi = findViewById(R.id.rewarded);
+
+        _interstitialSim = findViewById(R.id.interstitialSim);
+        _rewardedSim = findViewById(R.id.rewardedSim);
+    }
+
+    private void ChooseGroup(TestGroup testGroup) {
+        findViewById(R.id.groupView).setVisibility(View.GONE);
+        _groupChosen = true;
+        _testGroup = testGroup;
+
+        if (testGroup == TestGroup.Simulator) {
+            NeftaPlugin.SetInterstitialLogic(true);
+            NeftaPlugin.SetRewardedLogic(true);
+            _interstitialSim.setVisibility(View.VISIBLE);
+            _rewardedSim.setVisibility(View.VISIBLE);
+
+            _isLevelPlayReady = true;
+            OnAdLogicReady();
+            return;
+        }
+        if (testGroup == TestGroup.Control) {
+            StartAdLogic(false);
+        } else if (testGroup == TestGroup.Optimized) {
+            StartAdLogic(true);
+        } else if (testGroup == TestGroup.NeftaDecides && _isNeftaReady) {
+            StartAdLogic(_neftaConfig._isSessionOptimized);
+        }
+    }
+
+    private void StartAdLogic(boolean isOptimized) {
+        if (_adLogicStarted) {
+            return;
+        }
+        _adLogicStarted = true;
+
+        Log.i(TAG, "Starting LevelPlay as " + (isOptimized ? "optimized" : "control"));
+        NeftaPlugin.SetInterstitialLogic(isOptimized);
+        NeftaPlugin.SetRewardedLogic(isOptimized);
+        if (isOptimized) {
+            _interstitialUi.Init(new InterstitialOptimized());
+            _rewardedUi.Init(new RewardedOptimized());
+        } else {
+            _interstitialUi.Init(new InterstitialDefault());
+            _rewardedUi.Init(new RewardedDefault());
+        }
     }
 }

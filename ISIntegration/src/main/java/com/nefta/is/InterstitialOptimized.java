@@ -67,7 +67,7 @@ public class InterstitialOptimized implements Interstitial {
             _handler.postDelayed(() -> {
                 _state = State.Idle;
                 RetryLoadTracks();
-            }, (int)(NeftaCustomAdapter.GetRetryDelayInSeconds(_insight) * 1000));
+            }, (int)(NeftaCustomAdapter.GetRetryDelayInSeconds(_insight, _adUnitId) * 1000));
         }
 
         @Override
@@ -107,6 +107,7 @@ public class InterstitialOptimized implements Interstitial {
 
     private Track _trackA;
     private Track _trackB;
+    private boolean _isFirstRequest = true;
     private boolean _isFirstResponseReceived = false;
 
     private InterstitialUi _ui;
@@ -121,8 +122,24 @@ public class InterstitialOptimized implements Interstitial {
     }
 
     public void Load() {
+        if (!_ui.IsAutoLoad) {
+            return;
+        }
+
         LoadTrack(_trackA, _trackB._state);
         LoadTrack(_trackB, _trackA._state);
+
+        int stopWaitingForFirstResponseAfter = NeftaPlugin._instance._state._firstResponseTimeoutInterstitialInMs;
+        if (_isFirstRequest && stopWaitingForFirstResponseAfter > 0) {
+            _isFirstRequest = false;
+
+            _handler.postDelayed(() -> {
+                if (!_isFirstResponseReceived) {
+                    _isFirstResponseReceived = true;
+                    Load();
+                }
+            }, stopWaitingForFirstResponseAfter);
+        }
     }
 
     private void LoadTrack(Track track, State otherState) {
